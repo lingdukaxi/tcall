@@ -1,0 +1,973 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="翻译通话">
+<title>同声传译通话 · Live Translate Call</title>
+<style>
+:root{
+  --bg:#0e1116; --card:#171c24; --card2:#1f2631; --line:#2a3342;
+  --text:#e8ecf2; --dim:#8b96a6; --accent:#4da3ff; --accent2:#2f7fd6;
+  --ok:#3ecf8e; --warn:#ffb454; --err:#ff6b6b; --radius:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,"PingFang SC","Segoe UI",Roboto,"Noto Sans",sans-serif;
+  font-size:16px;line-height:1.5;}
+#app{max-width:680px;margin:0 auto;padding:12px 14px 40px;min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:6px 0 12px}
+header h1{font-size:18px;margin:0;font-weight:700;flex:1}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--dim);flex:none}
+.dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)}
+.langbtn{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:8px;padding:4px 10px;font-size:13px;cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px;font-weight:600}
+.hint{color:var(--dim);font-size:13px}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:13px 16px;font-size:16px;font-weight:600;cursor:pointer;background:var(--accent2);color:#fff;margin-top:10px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:var(--card2);border:1px solid var(--line);color:var(--text)}
+.btn.small{display:inline-block;width:auto;padding:7px 14px;font-size:14px;margin:6px 6px 0 0}
+textarea{width:100%;min-height:96px;background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px;font-size:12px;font-family:ui-monospace,Consolas,monospace;resize:vertical}
+label{display:block;font-size:13px;color:var(--dim);margin:10px 0 4px}
+select,input[type=text],input[type=password]{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px;font-size:14px}
+.status{font-size:13px;color:var(--dim);margin-top:8px;min-height:18px}
+.status.err{color:var(--err)} .status.ok{color:var(--ok)}
+#view-call{display:none;flex:1;flex-direction:column}
+#view-connect{display:block}
+.subtitle{text-align:center;color:var(--dim);font-size:13px;margin:4px 0 16px}
+.big{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 16px;min-height:150px;margin-bottom:10px}
+.big{overflow-y:auto;max-height:56vh}
+.big .empty{color:#5b6675;font-size:15px}
+.msg{display:flex;flex-direction:column;align-items:flex-start;margin:10px 0}
+.msg.me{align-items:flex-end}
+.msg .bubble{max-width:86%;background:var(--card2);border-radius:12px;padding:9px 12px}
+.msg.me .bubble{background:#1b2a41;border:1px solid #2a3d5c}
+.msg .o{color:var(--dim);font-size:13px;word-break:break-word}
+.msg .t{font-size:17px;margin-top:4px;word-break:break-word}
+.mini{background:var(--card2);border-radius:10px;padding:10px 12px;color:var(--dim);font-size:14px;min-height:44px;margin-bottom:14px;word-break:break-word}
+.talkrow{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding-top:10px}
+.talkbtn{width:100%;border:0;border-radius:16px;padding:20px;font-size:18px;font-weight:700;cursor:pointer;background:var(--accent2);color:#fff}
+.talkbtn.rec{background:#1c7a4d}
+.talkbtn:disabled{opacity:.4}
+.talkbtn .sub{display:block;font-size:12px;font-weight:400;opacity:.85;margin-top:4px}
+.controls{display:flex;gap:8px;margin-top:10px}
+.controls button{flex:1;background:var(--card2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;font-size:13px;cursor:pointer}
+#settings{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+#settings .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:18px}
+#settings h2{margin:0 0 4px;font-size:16px}
+#settings .close{float:right;background:none;border:0;color:var(--dim);font-size:22px;cursor:pointer}
+.row{display:flex;gap:8px} .row>*{flex:1}
+.section-title{font-size:13px;font-weight:700;color:var(--accent);margin:16px 0 6px;border-top:1px solid var(--line);padding-top:12px}
+footer{color:#5b6675;font-size:12px;text-align:center;margin-top:20px}
+.warn-box{background:rgba(255,180,84,.08);border:1px solid rgba(255,180,84,.35);color:var(--warn);border-radius:10px;padding:10px;font-size:13px;margin-top:10px;display:none}
+code{background:var(--card2);padding:1px 6px;border-radius:6px;font-size:12px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="dot" id="connDot"></span>
+    <h1 id="appTitle">同声传译通话</h1>
+    <button class="langbtn" id="langSwitch">EN</button>
+    <button class="langbtn" id="btnSettingsTop" style="display:none">⚙ <span data-i18n="settings">设置</span></button>
+  </header>
+
+  <!-- ============ 连接视图 ============ -->
+  <div id="view-connect">
+    <div class="subtitle" data-i18n="subtitle">两个人各自打开本页，交换两次连接码即可通话</div>
+
+    <div class="card">
+      <h2 data-i18n="roleTitle">你的角色</h2>
+      <button class="btn ghost small" id="tabHost">▶ <span data-i18n="roleHost">我是发起人</span></button>
+      <button class="btn ghost small" id="tabGuest"><span data-i18n="roleGuest">我是受邀人</span></button>
+
+      <div id="hostPane">
+        <label data-i18n="step1">第 1 步：生成邀请码</label>
+        <button class="btn" id="btnMakeOffer"><span data-i18n="makeOffer">生成邀请码</span></button>
+        <label data-i18n="offerOut">你的邀请码（复制发给对方）</label>
+        <textarea id="offerOut" readonly></textarea>
+        <button class="btn ghost" id="btnCopyOffer" disabled><span data-i18n="copy">复制</span></button>
+        <label data-i18n="step3">第 3 步：粘贴对方回执并连接</label>
+        <textarea id="answerIn" placeholder="Paste the answer code here…"></textarea>
+        <button class="btn" id="btnAcceptAnswer" disabled><span data-i18n="connect">连接</span></button>
+      </div>
+
+      <div id="guestPane" style="display:none">
+        <label data-i18n="step2">第 2 步：粘贴对方邀请码并接听</label>
+        <textarea id="offerIn" placeholder="Paste the invite code here…"></textarea>
+        <button class="btn" id="btnMakeAnswer"><span data-i18n="answer">接听并生成回执</span></button>
+        <label data-i18n="answerOut">你的回执（复制发回给对方）</label>
+        <textarea id="answerOut" readonly></textarea>
+        <button class="btn ghost" id="btnCopyAnswer" disabled><span data-i18n="copy">复制</span></button>
+      </div>
+
+      <div class="status" id="connStatus"></div>
+    </div>
+
+    <div class="card">
+      <h2 data-i18n="setupTitle">开始前的设置（必看）</h2>
+      <div class="hint">
+        <span data-i18n="setup1">1. 双方打开页面后先点右上角「设置」，确认语言：中方选中文、英方选 English。</span><br>
+        <span data-i18n="setup2">2. 免费档零配置，但建议双方都戴耳机；国内用户建议用 Edge 浏览器。</span><br>
+        <span data-i18n="setup3">3. 想要更高质量：在设置里填 Azure 语音 key（免费层每月 5 小时）。</span>
+      </div>
+      <button class="btn ghost" id="btnSettings0">⚙ <span data-i18n="settings">打开设置</span></button>
+    </div>
+
+    <div class="warn-box" id="unsupportedBox"></div>
+  </div>
+
+  <!-- ============ 通话视图 ============ -->
+  <div id="view-call">
+    <div class="big" id="chatBox">
+      <div class="empty" id="chatEmpty" data-i18n="waiting">连接后，双方的翻译会显示在这里</div>
+    </div>
+    <div class="mini" id="myInterim" data-i18n="myInterimEmpty">你说话时这里显示识别进度…</div>
+    <div class="talkrow">
+      <button class="talkbtn" id="btnTalk" disabled>
+        <span id="talkLabel">🎙 <span data-i18n="holdToTalk">按住说话</span></span>
+        <span class="sub" id="talkSub"></span>
+      </button>
+      <div class="controls">
+        <button id="btnMode"><span data-i18n="modeHold">模式：按住说话</span></button>
+        <button id="btnSettings1">⚙ <span data-i18n="settings">设置</span></button>
+        <button id="btnHangup"><span data-i18n="hangup">挂断</span></button>
+      </div>
+    </div>
+  </div>
+
+  <footer><span data-i18n="footer">点对点直连 · 翻译内容经过你选择的引擎 · 原型仅供测试</span></footer>
+</div>
+
+<!-- ============ 设置面板 ============ -->
+<div id="settings">
+  <div class="panel">
+    <button class="close" id="btnCloseSettings">×</button>
+    <h2><span data-i18n="settings">设置</span></h2>
+    <div class="hint" data-i18n="settingsHint">所有 key 只保存在你自己浏览器的本地存储里，不会发送给对方。</div>
+
+    <div class="section-title" data-i18n="sLang">语言与模式</div>
+    <div class="row">
+      <div><label data-i18n="myLang">我的语言</label>
+        <select id="cfgMyLang">
+          <option value="zh-CN">中文（普通话）</option>
+          <option value="en-GB">English (UK)</option>
+          <option value="en-US">English (US)</option>
+        </select></div>
+      <div><label data-i18n="peerLang">对方的语言</label>
+        <select id="cfgPeerLang">
+          <option value="en-GB">English (UK)</option>
+          <option value="zh-CN">中文（普通话）</option>
+          <option value="en-US">English (US)</option>
+        </select></div>
+    </div>
+    <label data-i18n="talkMode">说话模式</label>
+    <select id="cfgMode">
+      <option value="hold" data-i18n="modeHoldOpt">按住说话（松开即翻译，最稳）</option>
+      <option value="auto" data-i18n="modeAutoOpt">自动同传（自动断句翻译）</option>
+    </select>
+
+    <div class="section-title" data-i18n="sRec">识别引擎（识别你说的话）</div>
+    <select id="cfgRecEng">
+      <option value="browser" data-i18n="recBrowser">浏览器内置（免费，零配置）</option>
+      <option value="azure" data-i18n="recAzure">Azure 语音（质量最高，需 key）</option>
+    </select>
+    <div id="azureRecFields" style="display:none">
+      <div class="row">
+        <div><label>Azure Key</label><input type="password" id="cfgAzKey" autocomplete="off"></div>
+        <div><label>Region</label><input type="text" id="cfgAzRegion" placeholder="eastasia / westeurope…"></div>
+      </div>
+      <div class="hint" data-i18n="azureHint">免费 F0 层：每月 5 小时语音翻译识别；注册地址 portal.azure.com。双方各用各的 key 最稳（免费层并发为 1）。</div>
+    </div>
+
+    <div class="section-title" data-i18n="sTr">翻译引擎（浏览器识别模式下使用）</div>
+    <select id="cfgTrEng">
+      <option value="chrome" data-i18n="trChrome">Chrome 本地翻译（免费，需 Chrome 较新版本）</option>
+      <option value="ms" data-i18n="trMs">微软翻译 API（免费 key，F0 每月 200 万字符）</option>
+      <option value="custom" data-i18n="trCustom">自定义 OpenAI 兼容接口</option>
+    </select>
+    <div id="msFields" style="display:none">
+      <div class="row">
+        <div><label>Translator Key</label><input type="password" id="cfgMsKey" autocomplete="off"></div>
+        <div><label>Region</label><input type="text" id="cfgMsRegion" placeholder="global / eastasia…"></div>
+      </div>
+    </div>
+    <div id="customFields" style="display:none">
+      <label>Base URL（OpenAI 兼容，以 /v1 结尾）</label>
+      <input type="text" id="cfgCustomBase" placeholder="https://api.deepseek.com/v1">
+      <div class="row">
+        <div><label>API Key</label><input type="password" id="cfgCustomKey" autocomplete="off"></div>
+        <div><label>Model</label><input type="text" id="cfgCustomModel" placeholder="deepseek-chat"></div>
+      </div>
+    </div>
+
+    <div class="section-title" data-i18n="sTts">朗读引擎（读出对方的翻译）</div>
+    <select id="cfgTtsEng">
+      <option value="off" data-i18n="ttsOff">关闭朗读（只显示文字）</option>
+      <option value="browser" data-i18n="ttsBrowser">浏览器朗读（免费，机械音）</option>
+      <option value="azure" data-i18n="ttsAzure">Azure 神经语音（最自然，需 key）</option>
+    </select>
+    <div id="azureTtsFields" style="display:none">
+      <div class="row">
+        <div><label>Azure Key</label><input type="password" id="cfgTtsKey" autocomplete="off"></div>
+        <div><label>Region</label><input type="text" id="cfgTtsRegion" placeholder="eastasia"></div>
+      </div>
+      <label>Voice 名称（留空自动选择）</label>
+      <input type="text" id="cfgTtsVoice" placeholder="zh-CN-XiaoxiaoNeural / en-GB-SoniaNeural">
+      <div class="hint" data-i18n="ttsHint">免费层每月 50 万字符。自动选择：中文→晓晓，英文→Sonia。</div>
+    </div>
+
+    <button class="btn" id="btnSaveCfg"><span data-i18n="save">保存设置</span></button>
+    <div class="status" id="cfgStatus"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= 通用工具 ================= */
+const $ = id => document.getElementById(id);
+const store = {
+  get(){ try{ return JSON.parse(localStorage.getItem("tcall.cfg")||"{}"); }catch(e){ return {}; } },
+  set(c){ localStorage.setItem("tcall.cfg", JSON.stringify(c)); }
+};
+const DEFAULT_CFG = {
+  myLang:"zh-CN", peerLang:"en-GB", mode:"hold",
+  recEng:"browser", trEng:"chrome", ttsEng:"off",
+  azKey:"", azRegion:"eastasia", msKey:"", msRegion:"global",
+  customBase:"", customKey:"", customModel:"deepseek-chat",
+  ttsKey:"", ttsRegion:"eastasia", ttsVoice:"", uiLang:"zh"
+};
+let cfg = Object.assign({}, DEFAULT_CFG, store.get());
+let uiLang = cfg.uiLang === "en" ? "en" : "zh";
+
+/* 语言代码映射 */
+const LANGS = {
+  "zh-CN": { label:"中文", azIn:"zh-CN", azOut:"zh-Hans", msOut:"zh-Hans", ch:"zh", voice:"zh-CN-XiaoxiaoNeural", speakLang:"zh-CN" },
+  "en-GB": { label:"English (UK)", azIn:"en-GB", azOut:"en", msOut:"en", ch:"en", voice:"en-GB-SoniaNeural", speakLang:"en-GB" },
+  "en-US": { label:"English (US)", azIn:"en-US", azOut:"en", msOut:"en", ch:"en", voice:"en-US-JennyNeural", speakLang:"en-US" }
+};
+
+/* i18n */
+const I18N = {
+  zh:{
+    appTitle:"同声传译通话", subtitle:"两个人各自打开本页，交换两次连接码即可通话",
+    roleTitle:"你的角色", roleHost:"我是发起人", roleGuest:"我是受邀人",
+    step1:"第 1 步：生成邀请码", makeOffer:"生成邀请码", offerOut:"你的邀请码（复制发给对方）",
+    step3:"第 3 步：粘贴对方回执并连接", connect:"连接",
+    step2:"第 2 步：粘贴对方邀请码并接听", answer:"接听并生成回执", answerOut:"你的回执（复制发回给对方）",
+    copy:"复制", settings:"设置",
+    setupTitle:"开始前的设置（必看）",
+    setup1:"1. 双方打开页面后先点右上角「设置」，确认语言：中方选中文、英方选 English。",
+    setup2:"2. 免费档零配置，但建议双方都戴耳机；国内用户建议用 Edge 浏览器。",
+    setup3:"3. 想要更高质量：在设置里填 Azure 语音 key（免费层每月 5 小时）。",
+    waiting:"连接后，双方的翻译会显示在这里",
+    myInterimEmpty:"你说话时这里显示识别进度…",
+    holdToTalk:"按住说话", modeHold:"模式：按住说话", modeAuto:"模式：自动同传", hangup:"挂断",
+    footer:"点对点直连 · 翻译内容经过你选择的引擎 · 原型仅供测试",
+    settingsHint:"所有 key 只保存在你自己浏览器的本地存储里，不会发送给对方。",
+    sLang:"语言与模式", myLang:"我的语言", peerLang:"对方的语言", talkMode:"说话模式",
+    modeHoldOpt:"按住说话（松开即翻译，最稳）", modeAutoOpt:"自动同传（自动断句翻译）",
+    sRec:"识别引擎（识别你说的话）",
+    recBrowser:"浏览器内置（免费，零配置）", recAzure:"Azure 语音（质量最高，需 key）",
+    azureHint:"免费 F0 层：每月 5 小时语音翻译识别；注册地址 portal.azure.com。双方各用各的 key 最稳（免费层并发为 1）。",
+    sTr:"翻译引擎（浏览器识别模式下使用）",
+    trChrome:"Chrome 本地翻译（免费，需 Chrome 较新版本）", trMs:"微软翻译 API（免费 key，F0 每月 200 万字符）", trCustom:"自定义 OpenAI 兼容接口",
+    sTts:"朗读引擎（读出对方的翻译）",
+    ttsOff:"关闭朗读（只显示文字）",
+    ttsBrowser:"浏览器朗读（免费，机械音）", ttsAzure:"Azure 神经语音（最自然，需 key）",
+    ttsHint:"免费层每月 50 万字符。自动选择：中文→晓晓，英文→Sonia。",
+    save:"保存设置",
+    connReady:"未连接", connSignaling:"信令交换中…", connConnected:"已连接，可以开始说话", connFailed:"连接失败或已断开，请重新开始",
+    langMismatch:"⚠ 双方语言设置不吻合，请到设置里核对",
+    langOk:"语言匹配 ✔",
+    genOffer:"正在生成邀请码…", offerDone:"已生成，复制发给对方", answerDone:"已生成回执，复制发回对方",
+    copied:"已复制", copyFail:"复制失败，请手动全选复制",
+    micDenied:"麦克风权限被拒绝，请在浏览器地址栏允许麦克风",
+    recErr:"识别出错：", trFail:"翻译失败：请检查翻译引擎配置",
+    azLoadFail:"Azure SDK 加载失败，请检查网络", azBadKey:"Azure 认证失败（key/region 错误或配额用尽）",
+    speakQueued:"对方消息较多，只朗读最新一条",
+    enterInvite:"请先粘贴对方的邀请码",
+    speakingHold:"正在朗读翻译，稍后再按", recUnsupported:"此浏览器不支持语音识别。手机 iOS 用户请换 Chrome/Edge，或在设置里改用 Azure 引擎。",
+    trChromeMissing:"Chrome 本地翻译不可用（需 Chrome 138+），请换微软翻译或自定义接口",
+    holdHint:"按住录音，松开发送翻译", autoHint:"自动断句翻译，建议戴耳机",
+    sayOn:"开始（Azure 持续识别）", sayOff:"停止",
+    connected:"已连接", reconnecting:"重新连接…",
+    guestHint:"受邀人：粘贴邀请码 → 接听 → 把回执发回对方",
+    hostHint:"发起人：生成邀请码发对方 → 收到回执后粘贴连接"
+  },
+  en:{
+    appTitle:"Live Translate Call", subtitle:"Both open this page, swap two connection codes, then talk",
+    roleTitle:"Your role", roleHost:"I'm the host", roleGuest:"I'm invited",
+    step1:"Step 1: create invite code", makeOffer:"Create invite code", offerOut:"Your invite code (copy & send it to them)",
+    step3:"Step 3: paste their reply code and connect", connect:"Connect",
+    step2:"Step 2: paste their invite code and answer", answer:"Answer & create reply", answerOut:"Your reply code (copy & send it back)",
+    copy:"Copy", settings:"Settings",
+    setupTitle:"Before you start (please read)",
+    setup1:"1. Open Settings and pick your language: Chinese speaker → 中文, English speaker → English.",
+    setup2:"2. The free tier needs no setup, but please both wear headphones. In China, use Edge if Chrome fails.",
+    setup3:"3. For higher quality: put an Azure Speech key in Settings (free tier: 5 h/month).",
+    waiting:"Once connected, translations from both sides appear here",
+    myInterimEmpty:"Live recognition progress appears here…",
+    holdToTalk:"Hold to talk", modeHold:"Mode: hold to talk", modeAuto:"Mode: auto", hangup:"Hang up",
+    footer:"Peer-to-peer · translated by your chosen engine · prototype for testing",
+    settingsHint:"All keys stay in your own browser's local storage and are never sent to the other side.",
+    sLang:"Language & mode", myLang:"My language", peerLang:"Their language", talkMode:"Talk mode",
+    modeHoldOpt:"Hold to talk (release = translate, most stable)", modeAutoOpt:"Auto interpretation (auto sentence breaks)",
+    sRec:"Recognition engine (hears your speech)",
+    recBrowser:"Built-in browser (free, zero setup)", recAzure:"Azure Speech (best quality, needs key)",
+    azureHint:"Free F0 tier: 5 h/month speech translation; sign up at portal.azure.com. Best if each person uses their own key (F0 concurrency = 1).",
+    sTr:"Translation engine (used with browser recognition)",
+    trChrome:"Chrome on-device translation (free, recent Chrome)", trMs:"Microsoft Translator API (free key, 2M chars/month)", trCustom:"Custom OpenAI-compatible endpoint",
+    sTts:"Read-aloud engine (speaks their translation)",
+    ttsOff:"No voice (text only)",
+    ttsBrowser:"Browser voice (free, robotic)", ttsAzure:"Azure Neural voice (most natural, needs key)",
+    ttsHint:"Free tier: 0.5M chars/month. Auto pick: Chinese→Xiaoxiao, English→Sonia.",
+    save:"Save settings",
+    connReady:"Not connected", connSignaling:"Exchanging codes…", connConnected:"Connected — start talking", connFailed:"Connection failed or closed — please restart",
+    langMismatch:"⚠ Language settings don't match — check Settings", langOk:"Languages match ✔",
+    genOffer:"Creating invite code…", offerDone:"Created — copy and send it", answerDone:"Reply created — copy and send it back",
+    copied:"Copied", copyFail:"Copy failed — select all manually",
+    micDenied:"Microphone permission denied — allow it in the browser address bar",
+    recErr:"Recognition error: ", trFail:"Translation failed — check your translation engine config",
+    azLoadFail:"Azure SDK failed to load — check network", azBadKey:"Azure auth failed (wrong key/region or quota used up)",
+    speakQueued:"Too many messages — reading the latest one only",
+    enterInvite:"Paste their invite code first",
+    speakingHold:"Reading aloud — try again shortly", recUnsupported:"This browser has no speech recognition. On iPhone use Chrome/Edge, or switch to the Azure engine in Settings.",
+    trChromeMissing:"Chrome on-device translation unavailable (needs Chrome 138+). Switch to Microsoft Translator or a custom endpoint.",
+    holdHint:"Hold to record, release to translate", autoHint:"Auto sentence-break translation — wear headphones",
+    sayOn:"Start (Azure continuous)", sayOff:"Stop",
+    connected:"Connected", reconnecting:"Reconnecting…",
+    guestHint:"Guest: paste invite code → answer → send the reply code back",
+    hostHint:"Host: create invite code → send it → paste their reply and connect"
+  }
+};
+function t(k){ return (I18N[uiLang]&&I18N[uiLang][k]) || I18N.zh[k] || k; }
+function applyI18n(){
+  document.querySelectorAll("[data-i18n]").forEach(el=>{ el.textContent = t(el.dataset.i18n); });
+  document.title = t("appTitle");
+  $("talkSub").textContent = cfg.mode==="auto" ? t("autoHint") : t("holdHint");
+  $("btnMode").innerHTML = cfg.mode==="auto" ? "🔄 "+t("modeAuto") : "✋ "+t("modeHold");
+  $("talkLabel").innerHTML = cfg.recEng==="azure" ? "🎙 "+t("sayOn") : "🎙 "+t("holdToTalk");
+  $("langSwitch").textContent = uiLang==="zh" ? "EN" : "中文";
+  $("unsupportedBox").style.display = recSupported() ? "none" : "block";
+  if(!recSupported()) $("unsupportedBox").textContent = t("recUnsupported");
+}
+
+/* ================= 能力检测 ================= */
+function recSupported(){
+  return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+}
+function chromeTranslatorSupported(){
+  return ("Translator" in self) && typeof self.Translator.create === "function";
+}
+function stunServers(){
+  return { iceServers:[
+    { urls:[
+      "stun:stun.l.google.com:19302",
+      "stun:stun1.l.google.com:19302",
+      "stun:stun.miwifi.com:3478",
+      "stun:stun.chat.bilibili.com:3478"
+    ] },
+    { urls:[
+      "turn:openrelay.metered.ca:80",
+      "turn:openrelay.metered.ca:443",
+      "turn:openrelay.metered.ca:80?transport=tcp",
+      "turn:openrelay.metered.ca:443?transport=tcp"
+    ], username:"openrelayproject", credential:"openrelayproject" }
+  ] };
+}
+function b64(obj){ return btoa(JSON.stringify(obj)); }
+function unb64(s){
+  try{ return JSON.parse(atob(s)); }catch(e){ return null; }
+}
+async function copyText(txt){
+  try{ await navigator.clipboard.writeText(txt); return true; }
+  catch(e){
+    try{
+      const ta = document.createElement("textarea");
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand("copy"); ta.remove(); return ok;
+    }catch(e2){ return false; }
+  }
+}
+function setStatus(el, msg, cls){
+  el.textContent = msg; el.className = "status" + (cls?(" "+cls):"");
+}
+
+/* ================= 连接层 ================= */
+let pc = null, dc = null, connState = "idle"; // idle | signaling | connected | failed
+function wireDataChannel(ch){
+  dc = ch;
+  ch.onopen = () => {
+    connState = "connected";
+    onConnected();
+  };
+  ch.onclose = () => { connState = "failed"; onDisconnected(); };
+  ch.onerror = () => {};
+  ch.onmessage = ev => {
+    let obj; try{ obj = JSON.parse(ev.data); }catch(e){ return; }
+    handleMessage(obj);
+  };
+}
+function waitIce(pc){
+  return new Promise(res=>{
+    if(pc.iceGatheringState === "complete") return res();
+    let n=0;
+    const iv = setInterval(()=>{
+      if(pc.iceGatheringState === "complete" || ++n > 40){ clearInterval(iv); res(); }
+    }, 200);
+    setTimeout(()=>{ clearInterval(iv); res(); }, 10000);
+  });
+}
+async function makeOffer(){
+  pc = new RTCPeerConnection(stunServers());
+  const ch = pc.createDataChannel("chat");
+  wireDataChannel(ch);
+  await pc.setLocalDescription(await pc.createOffer());
+  await waitIce(pc);
+  return b64(pc.localDescription.toJSON ? pc.localDescription : {type:pc.localDescription.type, sdp:pc.localDescription.sdp});
+}
+async function makeAnswer(offerB64){
+  const parsed = unb64(offerB64);
+  if(!parsed || !parsed.sdp) throw new Error("bad offer");
+  pc = new RTCPeerConnection(stunServers());
+  pc.ondatachannel = ev => wireDataChannel(ev.channel);
+  await pc.setRemoteDescription({ type: parsed.type || "offer", sdp: parsed.sdp });
+  await pc.setLocalDescription(await pc.createAnswer());
+  await waitIce(pc);
+  return b64({type:pc.localDescription.type, sdp:pc.localDescription.sdp});
+}
+async function acceptAnswer(answerB64){
+  const parsed = unb64(answerB64);
+  if(!parsed || !parsed.sdp) throw new Error("bad answer");
+  await pc.setRemoteDescription({ type: parsed.type || "answer", sdp: parsed.sdp });
+}
+function hangup(){
+  try{ if(dc) dc.close(); }catch(e){}
+  try{ if(pc) pc.close(); }catch(e){}
+  pc = null; dc = null; connState = "failed";
+  stopRecognition();
+  onDisconnected();
+}
+
+/* ================= 消息协议 ================= */
+function send(obj){
+  if(dc && dc.readyState === "open"){ dc.send(JSON.stringify(obj)); }
+}
+function handleMessage(obj){
+  if(obj.type === "hello"){
+    checkLangMatch(obj.myLang, obj.peerLang);
+    return;
+  }
+  if(obj.type === "translation"){
+    onPeerTranslation(obj.text, obj.original || "");
+  }
+}
+
+/* ================= 发送管线：识别 + 翻译 ================= */
+let rec = null, recRunning = false, holdActive = false, speaking = false;
+let azSdkPromise = null, azRecognizer = null;
+
+function makeRec(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR) return null;
+  const r = new SR();
+  r.lang = LANGS[cfg.myLang].speakLang || cfg.myLang;
+  r.interimResults = true;
+  return r;
+}
+function bindRecEvents(r){
+  r.onresult = ev => {
+    let interim = "", finalTxt = "";
+    for(let i=ev.resultIndex; i<ev.results.length; i++){
+      const res = ev.results[i];
+      if(res.isFinal) finalTxt += res[0].transcript;
+      else interim += res[0].transcript;
+    }
+    if(interim) showInterim(interim, false);
+    if(finalTxt){
+      showInterim(finalTxt, true);
+      if(speaking){ /* 朗读期间忽略识别结果，防循环 */ return; }
+      queueTranslate(finalTxt.trim());
+    }
+  };
+  r.onerror = ev => {
+    if(ev.error === "not-allowed" || ev.error === "service-not-allowed"){
+      setStatus($("connStatus"), t("micDenied"), "err");
+    } else if(ev.error !== "aborted" && ev.error !== "no-speech"){
+      console.warn("rec error", ev.error);
+    }
+  };
+  r.onend = () => {
+    recRunning = false;
+    if(cfg.mode === "auto" && connState === "connected" && autoOn && !speaking){
+      startBrowserRec(true);
+    } else if(holdActive && !speaking){
+      try{ r.start(); recRunning = true; }catch(e){}
+    }
+  };
+}
+function startBrowserRec(isAuto){
+  if(!recSupported()){ $("unsupportedBox").style.display="block"; return; }
+  rec = rec || makeRec();
+  if(recRunning) return;
+  bindRecEvents(rec);
+  rec.continuous = isAuto;
+  try{ rec.start(); recRunning = true; }catch(e){ console.warn(e); }
+}
+function stopBrowserRec(){
+  if(rec){ try{ rec.stop(); }catch(e){} }
+  recRunning = false;
+}
+function stopRecognition(){
+  stopBrowserRec();
+  stopAzureRec();
+}
+function startRecognition(){
+  if(cfg.recEng === "azure") startAzureRec();
+  else startBrowserRec(cfg.mode === "auto");
+}
+
+/* --- 翻译引擎 --- */
+let chromeTr = null;
+async function getChromeTranslator(){
+  if(chromeTr) return chromeTr;
+  const from = LANGS[cfg.myLang].ch, to = LANGS[cfg.peerLang].ch;
+  chromeTr = await self.Translator.create({ sourceLanguage: from, targetLanguage: to });
+  return chromeTr;
+}
+async function translateText(text){
+  const from = cfg.myLang, to = cfg.peerLang;
+  if(cfg.trEng === "chrome"){
+    if(!chromeTranslatorSupported()) throw new Error(t("trChromeMissing"));
+    const tr = await getChromeTranslator();
+    return await tr.translate(text);
+  }
+  if(cfg.trEng === "ms"){
+    if(!cfg.msKey) throw new Error("ms key");
+    const mFrom = LANGS[from].msOut, mTo = LANGS[to].msOut;
+    const url = "https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&from=" + mFrom + "&to=" + mTo + "&textType=plain";
+    const res = await fetch(url, {
+      method:"POST",
+      headers:{ "Content-Type":"application/json", "Ocp-Apim-Subscription-Key":cfg.msKey, "Ocp-Apim-Subscription-Region": cfg.msRegion || undefined },
+      body: JSON.stringify([{ text }])
+    });
+    if(!res.ok) throw new Error("ms " + res.status);
+    const data = await res.json();
+    return data[0].translations[0].text;
+  }
+  if(cfg.trEng === "custom"){
+    if(!cfg.customBase || !cfg.customKey) throw new Error("custom missing");
+    const targetName = LANGS[to].label;
+    const res = await fetch(cfg.customBase.replace(/\/+$/,"") + "/chat/completions", {
+      method:"POST",
+      headers:{ "Content-Type":"application/json", "Authorization":"Bearer " + cfg.customKey },
+      body: JSON.stringify({
+        model: cfg.customModel || "deepseek-chat",
+        messages:[{ role:"system", content:"You are a translator. Translate the user's sentence into " + targetName + ". Output ONLY the translation, no quotes, no explanations." },
+                  { role:"user", content: text }],
+        temperature: 0.2, max_tokens: 500
+      })
+    });
+    if(!res.ok) throw new Error("custom " + res.status);
+    const data = await res.json();
+    const out = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "";
+    return out.trim();
+  }
+  throw new Error("no engine");
+}
+let translating = 0;
+async function queueTranslate(original){
+  translating++;
+  try{
+    const text = await translateText(original);
+    if(connState === "connected"){
+      send({ type:"translation", text, original });
+      showMySent(original, text);
+    }
+  }catch(e){
+    console.warn(e);
+    showInterim(t("trFail") + " " + e.message, true);
+  }finally{
+    translating--;
+  }
+}
+function showInterim(txt, isFinal){
+  $("myInterim").textContent = txt;
+}
+function showMySent(orig, trans){
+  appendMsg("me", orig || "", trans);
+}
+
+/* 聊天消息流（气泡） */
+function appendMsg(who, original, text){
+  const box = $("chatBox");
+  const empty = $("chatEmpty");
+  if(empty) empty.remove();
+  const div = document.createElement("div");
+  div.className = "msg " + (who === "me" ? "me" : "peer");
+  const b = document.createElement("div");
+  b.className = "bubble";
+  if(original){
+    const o = document.createElement("div");
+    o.className = "o";
+    o.textContent = original;
+    b.appendChild(o);
+  }
+  const tdiv = document.createElement("div");
+  tdiv.className = "t";
+  tdiv.textContent = text;
+  b.appendChild(tdiv);
+  div.appendChild(b);
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+/* --- Azure 识别（识别+翻译一体） --- */
+function loadAzureSdk(){
+  if(!azSdkPromise){
+    azSdkPromise = new Promise((res, rej)=>{
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/microsoft-cognitiveservices-speech-sdk@latest/distrib/lib/microsoft.cognitiveservices.speech.sdk.bundle-min.js";
+      s.onload = ()=> res(window.SpeechSDK);
+      s.onerror = ()=> rej(new Error(t("azLoadFail")));
+      document.head.appendChild(s);
+    });
+  }
+  return azSdkPromise;
+}
+async function startAzureRec(){
+  if(!cfg.azKey){ showInterim(t("azureHint"), true); return; }
+  if(azRecognizer) return;
+  try{
+    const sdk = await loadAzureSdk();
+    const sc = sdk.SpeechTranslationConfig.fromSubscription(cfg.azKey, cfg.azRegion || "eastasia");
+    sc.speechRecognitionLanguage = LANGS[cfg.myLang].azIn;
+    sc.addTargetLanguage(LANGS[cfg.peerLang].azOut);
+    const audioConfig = sdk.AudioConfig.fromDefaultMicrophoneInput();
+    azRecognizer = new sdk.TranslationRecognizer(sc, audioConfig);
+    azRecognizer.recognizing = (s,e)=>{
+      const txt = e.result.translations.get(LANGS[cfg.peerLang].azOut);
+      if(txt) showInterim(txt, false);
+    };
+    azRecognizer.recognized = (s,e)=>{
+      if(e.result.reason === sdk.ResultReason.TranslatedSpeech){
+        const txt = e.result.translations.get(LANGS[cfg.peerLang].azOut);
+        const orig = e.result.text;
+        if(txt){
+          showMySent(orig, txt);
+          if(!speaking && connState === "connected") send({ type:"translation", text:txt, original:orig });
+        }
+      }
+    };
+    azRecognizer.canceled = (s,e)=>{
+      const d = sdk.CancellationDetails.fromResult(e.result);
+      azRecognizer = null;
+      if(d.reason === sdk.CancellationReason.Error){
+        showInterim(t("azBadKey") + " (" + d.errorCode + ")", true);
+      }
+    };
+    azRecognizer.sessionStopped = ()=>{
+      const keep = autoOn && connState === "connected" && !speaking;
+      azRecognizer = null;
+      if(keep) startAzureRec();
+    };
+    azRecognizer.startContinuousRecognitionAsync(
+      ()=> showInterim(t("autoHint"), false),
+      err=> showInterim(err, true)
+    );
+  }catch(e){
+    azRecognizer = null;
+    showInterim(String(e.message||e), true);
+  }
+}
+function stopAzureRec(){
+  if(azRecognizer){
+    try{ azRecognizer.stopContinuousRecognitionAsync(()=>{}, ()=>{}); }catch(e){}
+    azRecognizer = null;
+  }
+}
+
+/* ================= 接收管线：字幕 + 朗读 ================= */
+let speakQueue = [], speakBusy = false, autoOn = false;
+function onPeerTranslation(text, original){
+  appendMsg("peer", original || "", text);
+  if(cfg.ttsEng && cfg.ttsEng !== "off") enqueueSpeak(text);
+}
+function enqueueSpeak(text){
+  if(speakQueue.length >= 3){
+    speakQueue = speakQueue.slice(-2);
+    console.info(t("speakQueued"));
+  }
+  speakQueue.push(text);
+  pumpSpeak();
+}
+async function pumpSpeak(){
+  if(speakBusy || speakQueue.length === 0) return;
+  speakBusy = true;
+  const text = speakQueue.shift();
+  setSpeaking(true);
+  try{
+    if(cfg.ttsEng === "azure" && cfg.ttsKey){
+      await azureSpeak(text);
+    }else{
+      await browserSpeak(text);
+    }
+  }catch(e){
+    console.warn("tts", e);
+    try{ await browserSpeak(text); }catch(e2){}
+  }finally{
+    setSpeaking(false);
+    speakBusy = false;
+    pumpSpeak();
+  }
+}
+function setSpeaking(v){
+  speaking = v;
+  if(v){
+    stopRecognition();
+  }else{
+    if(connState === "connected" && (autoOn || holdActive)){
+      // 恢复识别交给 onend 逻辑或模式开关
+      if(cfg.mode === "auto" && autoOn) startRecognition();
+    }
+  }
+  $("btnTalk").classList.toggle("rec", !v && (autoOn));
+}
+function browserSpeak(text){
+  return new Promise((res)=>{
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = LANGS[cfg.myLang].speakLang;
+    const voices = speechSynthesis.getVoices();
+    const target = LANGS[cfg.myLang].speakLang;
+    const pick = voices.filter(v=>v.lang && v.lang.toLowerCase().startsWith(target.toLowerCase()));
+    if(pick.length) u.voice = pick[0];
+    u.onend = ()=> res();
+    u.onerror = ()=> res();
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  });
+}
+async function azureSpeak(text){
+  const sdk = await loadAzureSdk();
+  const sc = sdk.SpeechConfig.fromSubscription(cfg.ttsKey, cfg.ttsRegion || "eastasia");
+  sc.speechSynthesisVoiceName = cfg.ttsVoice || LANGS[cfg.myLang].voice;
+  const synth = new sdk.SpeechSynthesizer(sc, sdk.AudioConfig.fromDefaultSpeakerOutput());
+  await new Promise((res)=>{
+    synth.speakTextAsync(text,
+      ()=> { synth.close(); res(); },
+      err=> { synth.close(); res(); }
+    );
+  });
+}
+
+/* ================= 连接状态 UI ================= */
+function onConnected(){
+  $("view-connect").style.display = "none";
+  $("view-call").style.display = "flex";
+  $("btnSettingsTop").style.display = "";
+  $("connDot").className = "dot ok";
+  $("btnTalk").disabled = false;
+  send({ type:"hello", myLang: cfg.myLang, peerLang: cfg.peerLang });
+  if(cfg.mode === "auto"){
+    autoOn = true;
+    $("btnTalk").classList.add("rec");
+    startRecognition();
+  }
+  setStatus($("connStatus"), t("connected"), "ok");
+}
+function onDisconnected(){
+  $("view-connect").style.display = "block";
+  $("view-call").style.display = "none";
+  $("btnSettingsTop").style.display = "none";
+  $("connDot").className = "dot";
+  stopRecognition();
+  autoOn = false;
+  if(connState === "failed") setStatus($("connStatus"), t("connFailed"), "err");
+}
+function checkLangMatch(theirMy, theirPeer){
+  if(theirMy === cfg.peerLang && theirPeer === cfg.myLang){
+    setStatus($("connStatus"), t("langOk"), "ok");
+  }else{
+    setStatus($("connStatus"), t("langMismatch"), "err");
+    showInterim("⚠ " + t("langMismatch"), true);
+  }
+}
+
+/* ================= UI 事件 ================= */
+$("langSwitch").onclick = ()=>{
+  uiLang = uiLang === "zh" ? "en" : "zh";
+  cfg.uiLang = uiLang;
+  store.set(cfg);
+  applyI18n();
+  refreshSettingsUI();
+};
+$("btnSettingsTop").onclick = ()=> openSettings();
+$("btnSettings0").onclick = ()=> openSettings();
+$("btnSettings1").onclick = ()=> openSettings();
+$("btnCloseSettings").onclick = ()=> $("settings").style.display = "none";
+
+$("tabHost").onclick = ()=>{ $("hostPane").style.display=""; $("guestPane").style.display="none"; setStatus($("connStatus"), t("hostHint")); };
+$("tabGuest").onclick = ()=>{ $("hostPane").style.display="none"; $("guestPane").style.display=""; setStatus($("connStatus"), t("guestHint")); };
+
+$("btnMakeOffer").onclick = async ()=>{
+  setStatus($("connStatus"), t("genOffer"));
+  try{
+    const offer = await makeOffer();
+    $("offerOut").value = offer;
+    $("btnCopyOffer").disabled = false;
+    setStatus($("connStatus"), t("offerDone"), "ok");
+  }catch(e){ setStatus($("connStatus"), String(e.message||e), "err"); }
+};
+$("btnCopyOffer").onclick = async ()=>{
+  if(await copyText($("offerOut").value)) setStatus($("connStatus"), t("copied"), "ok");
+  else setStatus($("connStatus"), t("copyFail"), "err");
+};
+$("answerIn").addEventListener("input", ()=>{ $("btnAcceptAnswer").disabled = !$("answerIn").value.trim(); });
+$("btnAcceptAnswer").onclick = async ()=>{
+  setStatus($("connStatus"), t("connSignaling"));
+  try{
+    await acceptAnswer($("answerIn").value.trim());
+    // 连接由 dc.onopen 触发
+  }catch(e){ setStatus($("connStatus"), String(e.message||e), "err"); }
+};
+$("offerIn").addEventListener("input", ()=>{ $("btnMakeAnswer").disabled = !$("offerIn").value.trim(); });
+$("btnMakeAnswer").onclick = async ()=>{
+  if(!$("offerIn").value.trim()){ setStatus($("connStatus"), t("enterInvite"), "err"); return; }
+  setStatus($("connStatus"), t("connSignaling"));
+  try{
+    const answer = await makeAnswer($("offerIn").value.trim());
+    $("answerOut").value = answer;
+    $("btnCopyAnswer").disabled = false;
+    setStatus($("connStatus"), t("answerDone"), "ok");
+  }catch(e){ setStatus($("connStatus"), String(e.message||e), "err"); }
+};
+$("btnCopyAnswer").onclick = async ()=>{
+  if(await copyText($("answerOut").value)) setStatus($("connStatus"), t("copied"), "ok");
+  else setStatus($("connStatus"), t("copyFail"), "err");
+};
+
+/* 说话按钮 */
+const talkBtn = $("btnTalk");
+function talkDown(e){
+  e.preventDefault();
+  if(cfg.recEng === "azure"){
+    if(azRecognizer){ stopAzureRec(); $("btnTalk").classList.remove("rec"); autoOn = false; }
+    else { autoOn = true; startAzureRec(); $("btnTalk").classList.add("rec"); }
+    return;
+  }
+  if(speaking){ showInterim("🔊 " + t("speakingHold"), true); return; }
+  holdActive = true;
+  startBrowserRec(false);
+}
+function talkUp(e){
+  e.preventDefault();
+  if(cfg.recEng === "azure") return;
+  holdActive = false;
+  stopBrowserRec();
+}
+talkBtn.addEventListener("pointerdown", talkDown);
+talkBtn.addEventListener("pointerup", talkUp);
+talkBtn.addEventListener("pointercancel", talkUp);
+talkBtn.addEventListener("contextmenu", e=>e.preventDefault());
+
+$("btnMode").onclick = ()=>{
+  cfg.mode = cfg.mode === "auto" ? "hold" : "auto";
+  store.set(cfg);
+  if(connState === "connected"){
+    stopRecognition();
+    autoOn = cfg.mode === "auto";
+    if(autoOn) startRecognition();
+  }
+  applyI18n();
+  $("btnTalk").classList.toggle("rec", !!autoOn);
+};
+$("btnHangup").onclick = ()=> hangup();
+
+/* 设置面板 */
+function refreshSettingsUI(){
+  $("cfgMyLang").value = cfg.myLang;
+  $("cfgPeerLang").value = cfg.peerLang;
+  $("cfgMode").value = cfg.mode;
+  $("cfgRecEng").value = cfg.recEng;
+  $("cfgTrEng").value = cfg.trEng;
+  $("cfgTtsEng").value = cfg.ttsEng;
+  $("cfgAzKey").value = cfg.azKey;
+  $("cfgAzRegion").value = cfg.azRegion;
+  $("cfgMsKey").value = cfg.msKey;
+  $("cfgMsRegion").value = cfg.msRegion;
+  $("cfgCustomBase").value = cfg.customBase;
+  $("cfgCustomKey").value = cfg.customKey;
+  $("cfgCustomModel").value = cfg.customModel;
+  $("cfgTtsKey").value = cfg.ttsKey;
+  $("cfgTtsRegion").value = cfg.ttsRegion;
+  $("cfgTtsVoice").value = cfg.ttsVoice;
+  $("azureRecFields").style.display = cfg.recEng === "azure" ? "" : "none";
+  $("msFields").style.display = cfg.trEng === "ms" ? "" : "none";
+  $("customFields").style.display = cfg.trEng === "custom" ? "" : "none";
+  $("azureTtsFields").style.display = cfg.ttsEng === "azure" ? "" : "none";
+}
+function openSettings(){ refreshSettingsUI(); $("settings").style.display = "flex"; }
+$("cfgRecEng").onchange = ()=> $("azureRecFields").style.display = $("cfgRecEng").value==="azure" ? "" : "none";
+$("cfgTrEng").onchange = ()=>{
+  $("msFields").style.display = $("cfgTrEng").value==="ms" ? "" : "none";
+  $("customFields").style.display = $("cfgTrEng").value==="custom" ? "" : "none";
+};
+$("cfgTtsEng").onchange = ()=> $("azureTtsFields").style.display = $("cfgTtsEng").value==="azure" ? "" : "none";
+$("btnSaveCfg").onclick = ()=>{
+  cfg.myLang = $("cfgMyLang").value;
+  cfg.peerLang = $("cfgPeerLang").value;
+  cfg.mode = $("cfgMode").value;
+  cfg.recEng = $("cfgRecEng").value;
+  cfg.trEng = $("cfgTrEng").value;
+  cfg.ttsEng = $("cfgTtsEng").value;
+  cfg.azKey = $("cfgAzKey").value.trim();
+  cfg.azRegion = $("cfgAzRegion").value.trim() || "eastasia";
+  cfg.msKey = $("cfgMsKey").value.trim();
+  cfg.msRegion = $("cfgMsRegion").value.trim() || "global";
+  cfg.customBase = $("cfgCustomBase").value.trim();
+  cfg.customKey = $("cfgCustomKey").value.trim();
+  cfg.customModel = $("cfgCustomModel").value.trim() || "deepseek-chat";
+  cfg.ttsKey = $("cfgTtsKey").value.trim();
+  cfg.ttsRegion = $("cfgTtsRegion").value.trim() || "eastasia";
+  cfg.ttsVoice = $("cfgTtsVoice").value.trim();
+  cfg.uiLang = uiLang;
+  store.set(cfg);
+  chromeTr = null;
+  stopRecognition();
+  if(connState === "connected" && cfg.mode === "auto"){
+    autoOn = true;
+    startRecognition();
+  }
+  setStatus($("cfgStatus"), t("save"), "ok");
+  $("settings").style.display = "none";
+  applyI18n();
+};
+
+/* 预载语音列表 */
+if("speechSynthesis" in window){ speechSynthesis.getVoices(); }
+
+/* 初始化 */
+applyI18n();
+setStatus($("connStatus"), t("hostHint"));
+$("btnMakeAnswer").disabled = true;
+$("btnAcceptAnswer").disabled = true;
+$("btnTalk").disabled = true;
+
+/* PWA：仅部署到 HTTPS 后注册离线缓存 */
+if (location.protocol === "https:" && "serviceWorker" in navigator) {
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("sw.js").catch(function(){});
+  });
+}
+</script>
+</body>
+</html>
