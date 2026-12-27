@@ -38,3 +38,9 @@
 - 纯浏览器免费档的声音是系统机械音。
 - 点对点直连偶尔会打不通（对称 NAT），换热点或改用手机流量通常能解决。
 - 这是原型：不保证大厂级稳定性，别用于重要场合。
+
+## 已部署
+
+- 网页地址：https://lingdukaxi.github.io/tcall/
+- 安卓 APK：`tcall-v1.0.apk`（TWA 壳，打开即进网页；手机需装有 Chrome）
+- TWA 域名验证文件：https://lingdukaxi.github.io/.well-known/assetlinks.json
